@@ -1,11 +1,17 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import { extname, join, relative, sep } from "node:path";
 import { extractWithTreeSitter } from "./treesitter.js";
 
 export interface SymbolInfo { name: string; kind: string; line: number }
 export interface FileInfo { path: string; language: string; lines: number; symbols: SymbolInfo[] }
 export interface ScanResult { root: string; files: FileInfo[]; skipped: number }
-export interface ScanOptions { maxFiles?: number; maxBytes?: number }
+export interface ScanOptions {
+  maxFiles?: number;
+  maxBytes?: number;
+  /** Ask git for the file list so .gitignore applies (default true; falls back to walking). */
+  useGit?: boolean;
+}
 
 type Pattern = [kind: string, re: RegExp];
 
@@ -98,36 +104,96 @@ export function extractSymbols(language: string, src: string): SymbolInfo[] {
   return symbols;
 }
 
-/** List source files and candidate symbols a question could cite. Reads files as data only. */
+/** Same order as walking the tree with each directory's entries sorted by name. */
+function comparePaths(a: string, b: string): number {
+  const as = a.split("/");
+  const bs = b.split("/");
+  for (let i = 0; i < Math.min(as.length, bs.length); i++) {
+    const c = as[i].localeCompare(bs[i]);
+    if (c !== 0) return c;
+  }
+  return as.length - bs.length;
+}
+
+function skippedDir(path: string): boolean {
+  const dirs = path.split("/").slice(0, -1);
+  return dirs.some((d) => d.startsWith(".") || IGNORED_DIRS.has(d));
+}
+
+/**
+ * Files git would show for `root`: tracked plus untracked, minus everything .gitignore
+ * (and .git/info/exclude, the global excludes file) leaves out. Paths are relative to root.
+ * Undefined when root is not inside a git work tree or git is not installed.
+ */
+function gitFiles(root: string): string[] | undefined {
+  try {
+    const out = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    // Nested repositories that are not ignored show up as "dir/": skip them like other non-files.
+    return [...new Set(out.split("\0").filter((p) => p && !p.endsWith("/")))];
+  } catch {
+    return undefined;
+  }
+}
+
+function walkFiles(root: string): string[] {
+  const paths: string[] = [];
+  const walk = (dir: string) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!entry.name.startsWith(".") && !IGNORED_DIRS.has(entry.name)) walk(full);
+      } else if (entry.isFile()) {
+        paths.push(relative(root, full).split(sep).join("/"));
+      }
+    }
+  };
+  walk(root);
+  return paths;
+}
+
+/**
+ * List source files and candidate symbols a question could cite. Reads files as data only.
+ * Inside a git work tree it follows .gitignore, so ignored folders (cloned test repos, build
+ * output, generated code) are never quizzed; elsewhere it walks the tree.
+ */
 export function scanRepo(root: string, opts: ScanOptions = {}): ScanResult {
   const maxFiles = opts.maxFiles ?? 5000;
   const maxBytes = opts.maxBytes ?? 1_000_000;
   const files: FileInfo[] = [];
   let skipped = 0;
 
-  const walk = (dir: string) => {
-    for (const entry of readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
-      const full = join(dir, entry.name);
-      if (entry.isDirectory()) {
-        if (!entry.name.startsWith(".") && !IGNORED_DIRS.has(entry.name)) walk(full);
-        continue;
-      }
-      const language = entry.isFile() ? languageOf(entry.name) : undefined;
-      if (!language) continue;
-      if (files.length >= maxFiles || statSync(full).size > maxBytes) {
-        skipped++;
-        continue;
-      }
-      const src = readFileSync(full, "utf8");
-      files.push({
-        path: relative(root, full).split(sep).join("/"),
-        language,
-        lines: src.split(/\r?\n/).length,
-        symbols: extractWithTreeSitter(full, src) ?? extractSymbols(language, src),
-      });
-    }
-  };
+  const listed = (opts.useGit === false ? undefined : gitFiles(root))
+    ?.filter((p) => !skippedDir(p))
+    .sort(comparePaths);
 
-  walk(root);
+  for (const path of listed ?? walkFiles(root)) {
+    const language = languageOf(path);
+    if (!language) continue;
+    const full = join(root, path);
+    let stat;
+    try {
+      stat = lstatSync(full);
+    } catch {
+      continue; // tracked but deleted in the working tree
+    }
+    if (!stat.isFile()) continue; // symlinks, as in the tree walk
+    if (files.length >= maxFiles || stat.size > maxBytes) {
+      skipped++;
+      continue;
+    }
+    const src = readFileSync(full, "utf8");
+    files.push({
+      path,
+      language,
+      lines: src.split(/\r?\n/).length,
+      symbols: extractWithTreeSitter(full, src) ?? extractSymbols(language, src),
+    });
+  }
+
   return { root, files, skipped };
 }

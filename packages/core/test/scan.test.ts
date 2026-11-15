@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -73,5 +74,39 @@ describe("scanRepo", () => {
   it("only reports symbols the verifier accepts", () => {
     const questions = scan.files.flatMap((f) => f.symbols.map((s) => ({ text: "?", file: f.path, symbol: s.name })));
     expect(verifyQuestions(root, questions).every((v) => v.ok)).toBe(true);
+  });
+});
+
+describe("scanRepo and .gitignore", () => {
+  const root = mkdtempSync(join(tmpdir(), "ri-git-"));
+  const put = (path: string, src: string) => {
+    mkdirSync(join(root, path, ".."), { recursive: true });
+    writeFileSync(join(root, path), src);
+  };
+  put(".gitignore", "corpus/repos\n*.gen.ts\n");
+  put("src/app.ts", "export function main() {}\n");
+  put("src/b/z.ts", "export function z() {}\n");
+  put("src/a.ts", "export function a() {}\n");
+  put("src/routes.gen.ts", "export function generated() {}\n");
+  put("corpus/repos/other/lib.rb", "class Foreign\nend\n");
+  put("corpus/run.mjs", "export function run() {}\n");
+  put("node_modules/dep/index.js", "export function dep() {}\n");
+  execFileSync("git", ["init", "-q"], { cwd: root });
+  execFileSync("git", ["add", "src/app.ts"], { cwd: root }); // one tracked, the rest untracked
+
+  it("leaves out what .gitignore ignores, keeps tracked and untracked files", () => {
+    const paths = scanRepo(root).files.map((f) => f.path);
+    expect(paths).toEqual(["corpus/run.mjs", "src/a.ts", "src/app.ts", "src/b/z.ts"]);
+  });
+
+  it("keeps the tree-walk order and only differs by the ignored files", () => {
+    const walked = scanRepo(root, { useGit: false }).files.map((f) => f.path);
+    expect(walked).toEqual(["corpus/repos/other/lib.rb", "corpus/run.mjs", "src/a.ts", "src/app.ts", "src/b/z.ts", "src/routes.gen.ts"]);
+  });
+
+  it("falls back to walking outside a git work tree", () => {
+    const plain = mkdtempSync(join(tmpdir(), "ri-plain-"));
+    writeFileSync(join(plain, "main.py"), "def main():\n    pass\n");
+    expect(scanRepo(plain).files.map((f) => f.path)).toEqual(["main.py"]);
   });
 });
