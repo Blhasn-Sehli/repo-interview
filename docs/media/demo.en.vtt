@@ -1,0 +1,61 @@
+WEBVTT
+
+00:00:00.500 --> 00:00:01.757
+AI wrote your code.
+
+00:00:01.757 --> 00:00:03.688
+Can you explain it?
+
+00:00:03.688 --> 00:00:04.851
+repo-interview reads your
+
+00:00:04.851 --> 00:00:06.277
+repository and asks you the
+
+00:00:06.277 --> 00:00:08.272
+questions an interviewer would.
+
+00:00:08.272 --> 00:00:09.689
+Then it grades your answers,
+
+00:00:09.689 --> 00:00:11.405
+and tells you what to study.
+
+00:00:11.405 --> 00:00:13.720
+Every question cites a real file.
+
+00:00:13.720 --> 00:00:15.981
+A verifier checks each one, and drops any
+
+00:00:15.981 --> 00:00:18.436
+question about code that doesn't exist.
+
+00:00:18.436 --> 00:00:21.157
+On 10 public repos in 10 languages,
+
+00:00:21.157 --> 00:00:25.082
+90.7% of the questions cite real code.
+
+00:00:25.082 --> 00:00:27.391
+And it runs free, on a local model.
+
+00:00:27.391 --> 00:00:29.363
+Your code stays on your machine.
+
+00:00:29.813 --> 00:00:32.081
+Three ways to use it: in your terminal,
+
+00:00:32.081 --> 00:00:34.454
+on pull requests as a GitHub Action,
+
+00:00:34.454 --> 00:00:37.280
+or inside Claude as an MCP server.
+
+00:00:37.280 --> 00:00:38.179
+repo-interview.
+
+00:00:38.179 --> 00:00:40.380
+Free and open source, on npm.
+
+00:00:40.380 --> 00:00:41.976
+The link is on screen.

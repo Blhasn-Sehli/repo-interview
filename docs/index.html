@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>repo-interview</title>
-<meta name="description" content="Interviews you about your own repo or pull request. Every question cites real code, checked by a verifier. Free and local, or inside Claude.">
+<title>repo-interview: can you explain your own code?</title>
+<meta name="description" content="An open-source interviewer for your repository and pull requests. Every question cites real code, checked by a verifier. Free and local, or inside Claude.">
 <meta property="og:title" content="repo-interview: can you explain your own code?">
 <meta property="og:description" content="Interview questions about your own repo or PR, every one checked to cite real code. Free, local, or inside Claude.">
 <meta property="og:type" content="website">
@@ -14,552 +14,468 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://blhasn-sehli.github.io/repo-interview/og.png">
-<script>
-  // Apply the saved theme before first paint, so the page never flashes the wrong colors.
-  try { const t = localStorage.getItem("ri-theme"); if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}
-</script>
+<meta name="theme-color" content="#000000">
+<script>try { if (localStorage.getItem("ri-theme") === "light") document.documentElement.dataset.theme = "light"; } catch {}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;600;700&family=Atkinson+Hyperlegible:wght@400;700&family=JetBrains+Mono:wght@400;600&display=swap">
-<style>
-/* Layout: wide single scroll (1240px), sticky nav with theme switch, hero with a live terminal replay on a glow,
-   a numbers bar, three ways in, the verifier, a real PR comment, proof, safety.
-   Signature: the verifier's orange strike-through. */
-:root {
-  --bg: #f4f6f9;
-  --bg-alt: #eaeef3;
-  --card: #ffffff;
-  --ink: #111a24;
-  --soft: #4f5c69;
-  --rule: #d5dce4;
-  --accent: #2563d6;
-  --accent-2: #0ea5a4;
-  --accent-ink: #ffffff;
-  --keep: #16794a;
-  --drop: #d9480f;
-  --glow: rgba(37, 99, 214, 0.18);
-  --grid: rgba(17, 26, 36, 0.06);
-  --shadow: 0 24px 60px -28px rgba(17, 26, 36, 0.35);
-  --term-bg: #0d151d;
-  --term-ink: #dbe4ec;
-  --term-dim: #7f8d99;
-  --term-q: #8cc8ff;
-  --term-keep: #6ee7a8;
-  --term-drop: #ff9b6a;
-  --font-display: "Familjen Grotesk", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #0b1117; --bg-alt: #0f1720; --card: #121b24; --ink: #e6edf3; --soft: #97a6b3; --rule: #223040;
-    --accent: #6ea8ff; --accent-2: #2dd4bf; --accent-ink: #0b1117; --keep: #5fd39a; --drop: #ff9a66;
-    --glow: rgba(110, 168, 255, 0.16); --grid: rgba(230, 237, 243, 0.05); --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
-    --term-bg: #070d13; color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #0b1117; --bg-alt: #0f1720; --card: #121b24; --ink: #e6edf3; --soft: #97a6b3; --rule: #223040;
-  --accent: #6ea8ff; --accent-2: #2dd4bf; --accent-ink: #0b1117; --keep: #5fd39a; --drop: #ff9a66;
-  --glow: rgba(110, 168, 255, 0.16); --grid: rgba(230, 237, 243, 0.05); --shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.7);
-  --term-bg: #070d13; color-scheme: dark;
-}
-
-* { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 80px; }
-body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
-a { color: var(--accent); }
-:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-.wrap { max-width: 1240px; margin: 0 auto; padding-left: max(24px, env(safe-area-inset-left)); padding-right: max(24px, env(safe-area-inset-right)); }
-h1, h2, h3 { font-family: var(--font-display); line-height: 1.06; letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
-h2 { font-size: clamp(30px, 4vw, 44px); }
-h3 { font-size: 21px; letter-spacing: -0.01em; }
-p { margin: 0; }
-code { font-family: var(--font-mono); font-size: 0.88em; }
-.eyebrow { font-family: var(--font-mono); font-size: 13px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); }
-
-/* nav */
-header.top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: saturate(1.4) blur(10px); -webkit-backdrop-filter: saturate(1.4) blur(10px); border-bottom: 1px solid color-mix(in srgb, var(--rule) 70%, transparent); padding-top: env(safe-area-inset-top); }
-nav { display: flex; justify-content: space-between; align-items: center; height: 64px; gap: 16px; }
-.brand { display: flex; align-items: center; gap: 10px; font-family: var(--font-mono); font-weight: 600; font-size: 16px; color: var(--ink); text-decoration: none; white-space: nowrap; }
-.logo { width: 28px; height: 28px; border-radius: 8px; background: linear-gradient(135deg, var(--accent), var(--accent-2)); display: grid; place-items: center; color: #fff; font: 700 15px var(--font-display); }
-.navright { display: flex; align-items: center; gap: 6px; }
-.navlinks { display: flex; gap: 4px; }
-.navlinks a { color: var(--soft); text-decoration: none; font-size: 15px; padding: 8px 12px; border-radius: 8px; }
-.navlinks a:hover { color: var(--ink); background: var(--bg-alt); }
-.iconbtn { width: 38px; height: 38px; display: grid; place-items: center; border: 1px solid var(--rule); background: var(--card); color: var(--ink); border-radius: 10px; cursor: pointer; }
-.iconbtn:hover { border-color: var(--accent); }
-.iconbtn svg { width: 18px; height: 18px; }
-.theme-dark-icon { display: none; }
-:root[data-theme="dark"] .theme-dark-icon { display: block; }
-:root[data-theme="dark"] .theme-light-icon { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .theme-dark-icon { display: block; }
-  :root:not([data-theme="light"]) .theme-light-icon { display: none; }
-}
-.btn { display: inline-flex; align-items: center; gap: 8px; font: 700 16px var(--font-body); padding: 12px 20px; border-radius: 12px; text-decoration: none; border: 1px solid transparent; transition: transform 0.15s ease, box-shadow 0.15s ease; }
-.btn:hover { transform: translateY(-1px); }
-.btn.primary { background: var(--accent); color: var(--accent-ink); box-shadow: 0 10px 24px -12px var(--accent); }
-.btn.ghost { background: var(--card); color: var(--ink); border-color: var(--rule); }
-.btn svg { width: 18px; height: 18px; }
-.btn.small { padding: 8px 14px; font-size: 14px; border-radius: 10px; }
-
-/* hero */
-.hero-band { position: relative; overflow: hidden; }
-.hero-band::before { content: ""; position: absolute; inset: 0; background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size: 44px 44px; mask-image: radial-gradient(ellipse at 70% 30%, #000 20%, transparent 70%); -webkit-mask-image: radial-gradient(ellipse at 70% 30%, #000 20%, transparent 70%); pointer-events: none; }
-.hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr); gap: 56px; align-items: center; padding-block: 64px 72px; }
-.badges { display: flex; flex-wrap: wrap; gap: 8px; }
-.badge { font: 600 12.5px var(--font-mono); padding: 5px 10px; border-radius: 999px; border: 1px solid var(--rule); background: var(--card); color: var(--soft); }
-.badge b { color: var(--ink); }
-.hero h1 { font-size: clamp(42px, 5.6vw, 76px); margin-top: 18px; }
-.strike { position: relative; white-space: nowrap; color: var(--soft); }
-.strike::after { content: ""; position: absolute; left: -3%; right: -3%; top: 54%; height: 0.1em; border-radius: 4px; background: var(--drop); transform: rotate(-3deg); }
-.grad { background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.lede { margin-top: 20px; font-size: 20px; color: var(--soft); max-width: 48ch; }
-.checks { list-style: none; margin: 22px 0 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 22px; max-width: 620px; }
-.checks li { display: flex; gap: 10px; align-items: flex-start; font-size: 15.5px; color: var(--soft); }
-.checks b { color: var(--ink); }
-.checks svg { flex: none; width: 18px; height: 18px; margin-top: 3px; padding: 3px; box-sizing: content-box; border-radius: 6px; color: var(--keep); background: color-mix(in srgb, var(--keep) 14%, transparent); }
-.cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 30px; }
-.cmd { margin-top: 18px; display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--rule); border-radius: 12px; padding: 10px 10px 10px 16px; max-width: 560px; }
-.cmd code { flex: 1; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; }
-.cmd code::before { content: "$ "; color: var(--soft); }
-.cmd button { flex: none; font: 700 13px var(--font-body); border: 1px solid var(--rule); background: var(--bg-alt); color: var(--ink); border-radius: 8px; padding: 7px 12px; cursor: pointer; }
-.cmd button:hover { border-color: var(--accent); }
-.hint { margin-top: 10px; font-size: 14px; color: var(--soft); }
-
-/* terminal */
-.term-wrap { position: relative; min-width: 0; }
-.term-wrap::before { content: ""; position: absolute; inset: -40px -30px; background: radial-gradient(closest-side, var(--glow), transparent); z-index: 0; pointer-events: none; }
-.term { position: relative; z-index: 1; background: var(--term-bg); color: var(--term-ink); border-radius: 16px; border: 1px solid rgba(255,255,255,0.06); box-shadow: var(--shadow); overflow: hidden; margin: 0; }
-.term-bar { display: flex; gap: 7px; padding: 13px 16px; border-bottom: 1px solid rgba(255,255,255,0.07); align-items: center; }
-.term-bar i { width: 11px; height: 11px; border-radius: 50%; display: block; }
-.term-bar i:nth-child(1) { background: #ff5f57; } .term-bar i:nth-child(2) { background: #febc2e; } .term-bar i:nth-child(3) { background: #28c840; }
-.term-bar span { margin-left: 10px; font: 12px var(--font-mono); color: var(--term-dim); }
-.term pre { margin: 0; padding: 18px 20px 20px; font: 13.5px/1.65 var(--font-mono); white-space: pre-wrap; word-break: break-word; min-height: 420px; }
-.t-dim { color: var(--term-dim); } .t-q { color: var(--term-q); } .t-keep { color: var(--term-keep); } .t-drop { color: var(--term-drop); }
-.t-strike { text-decoration: line-through; text-decoration-color: var(--term-drop); color: var(--term-dim); }
-.caret { display: inline-block; width: 8px; height: 1.1em; vertical-align: -0.2em; background: var(--term-ink); animation: blink 1s steps(1) infinite; }
-@keyframes blink { 50% { opacity: 0; } }
-.term-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 20px 16px; font: 12px var(--font-mono); color: var(--term-dim); border-top: 1px solid rgba(255,255,255,0.06); }
-.term-foot a { color: inherit; }
-.term-foot button { font: inherit; color: var(--term-ink); background: rgba(255,255,255,0.04); border: 1px solid #34414d; border-radius: 7px; padding: 4px 10px; cursor: pointer; }
-
-/* numbers bar */
-.stats { border-block: 1px solid var(--rule); background: var(--card); }
-.stats .wrap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.stat { padding: 26px 20px; border-left: 1px solid var(--rule); }
-.stat:first-child { border-left: none; padding-left: 0; }
-.stat .v { font: 700 clamp(30px, 3.4vw, 40px)/1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
-.stat .k { margin-top: 8px; color: var(--soft); font-size: 14.5px; }
-
-/* sections */
-section.band { padding-block: 88px; }
-section.alt { background: var(--bg-alt); border-block: 1px solid var(--rule); }
-.section-head { display: grid; gap: 12px; max-width: 700px; margin-bottom: 40px; }
-.section-head p { color: var(--soft); font-size: 18px; }
-.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
-.way { position: relative; background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 26px; display: grid; gap: 14px; align-content: start; min-width: 0; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
-.way:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
-.way.featured { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
-.ribbon { position: absolute; top: -12px; right: 20px; font: 700 11px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; background: var(--accent); color: var(--accent-ink); padding: 4px 10px; border-radius: 999px; }
-.way .icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
-.way .icon svg { width: 22px; height: 22px; }
-.way .tag { font: 600 12px var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--soft); }
-.way p { color: var(--soft); font-size: 15.5px; }
-.way pre { margin: 0; background: var(--term-bg); color: var(--term-ink); border-radius: 10px; padding: 12px 14px; font: 12.5px/1.6 var(--font-mono); overflow-x: auto; white-space: pre; }
-
-/* verifier */
-.verify { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 48px; align-items: start; }
-.qlist { display: grid; gap: 12px; }
-.q { background: var(--card); border: 1px solid var(--rule); border-left: 4px solid var(--keep); border-radius: 12px; padding: 16px 18px; }
-.q.dropped { border-left-color: var(--drop); background: color-mix(in srgb, var(--drop) 6%, var(--card)); }
-.q .cite { font: 13px var(--font-mono); color: var(--soft); margin-top: 6px; overflow-wrap: anywhere; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.pill { font: 700 11px var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 8px; border-radius: 999px; }
-.pill.keep { background: color-mix(in srgb, var(--keep) 15%, transparent); color: var(--keep); }
-.pill.drop { background: color-mix(in srgb, var(--drop) 15%, transparent); color: var(--drop); }
-.q.dropped .text { text-decoration: line-through; text-decoration-color: var(--drop); text-decoration-thickness: 2px; color: var(--soft); }
-.q .why { font: 600 13px var(--font-mono); color: var(--drop); margin-top: 8px; }
-.explain { display: grid; gap: 16px; color: var(--soft); font-size: 17px; }
-.explain strong { color: var(--ink); }
-
-/* PR comment */
-.pr { background: var(--card); border: 1px solid var(--rule); border-radius: 16px; overflow: hidden; max-width: 860px; box-shadow: var(--shadow); }
-.pr-head { display: flex; gap: 10px; align-items: center; padding: 12px 18px; border-bottom: 1px solid var(--rule); background: var(--bg-alt); font-size: 14px; color: var(--soft); flex-wrap: wrap; }
-.avatar { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent-2)); }
-.pr-head b { color: var(--ink); }
-.bot { font: 600 11px var(--font-mono); border: 1px solid var(--rule); border-radius: 999px; padding: 1px 7px; }
-.pr-body { padding: 22px 24px; display: grid; gap: 14px; }
-.pr-body h3 { font-size: 18px; }
-.pr-body ol { margin: 0; padding-left: 22px; display: grid; gap: 12px; }
-.pr-body .k { font-weight: 700; }
-.pr-body small { color: var(--soft); }
-
-/* proof */
-.proof { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px; align-items: center; }
-.bars { display: grid; gap: 18px; }
-.bar .row { display: flex; justify-content: space-between; font-size: 15px; margin-bottom: 6px; }
-.bar .row b { font-variant-numeric: tabular-nums; }
-.track { height: 12px; border-radius: 999px; background: var(--bg-alt); border: 1px solid var(--rule); overflow: hidden; }
-.fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
-.fine { color: var(--soft); font-size: 15.5px; }
-
-/* safety */
-.safety { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
-.safe { background: var(--card); border: 1px solid var(--rule); border-radius: 14px; padding: 22px; display: grid; gap: 8px; align-content: start; }
-.safe svg { width: 22px; height: 22px; color: var(--keep); }
-.safe b { font-family: var(--font-display); font-size: 18px; }
-.safe p { color: var(--soft); font-size: 15px; }
-
-/* open source */
-.contrib { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-.contrib-card { display: grid; gap: 8px; align-content: start; background: var(--card); border: 1px solid var(--rule); border-radius: 16px; padding: 22px; color: var(--ink); text-decoration: none; transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease; }
-.contrib-card:hover { transform: translateY(-3px); box-shadow: var(--shadow); border-color: color-mix(in srgb, var(--accent) 45%, var(--rule)); }
-.contrib-num { font: 700 34px/1 var(--font-display); color: var(--accent); }
-.contrib-card b { font-family: var(--font-display); font-size: 18px; }
-.contrib-card p { color: var(--soft); font-size: 15px; }
-.contrib-card .more { font: 600 14px var(--font-body); color: var(--accent); margin-top: 4px; }
-
-/* final cta */
-.final { text-align: center; display: grid; gap: 18px; justify-items: center; }
-.final .cmd { margin-top: 6px; }
-
-footer { border-top: 1px solid var(--rule); padding-block: 30px 44px; color: var(--soft); font-size: 15px; }
-footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
-footer a { color: var(--soft); }
-
-@media (max-width: 1100px) { .contrib { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 1000px) {
-  .hero, .verify, .proof { grid-template-columns: minmax(0, 1fr); gap: 40px; }
-  .ways { grid-template-columns: minmax(0, 1fr); }
-  .safety { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .term pre { min-height: 0; }
-}
-@media (max-width: 640px) {
-  .navlinks { display: none; }
-  .gh-label { display: none; }
-  .stats .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .stat { padding: 20px 14px; }
-  .stat:nth-child(odd) { border-left: none; padding-left: 0; }
-  .stat:nth-child(n+3) { border-top: 1px solid var(--rule); }
-  .safety, .contrib { grid-template-columns: minmax(0, 1fr); }
-  .checks { grid-template-columns: minmax(0, 1fr); }
-  section.band { padding-block: 64px; }
-  .hero { padding-block: 40px 56px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto; }
-  .caret { animation: none; }
-  .btn, .way { transition: none; }
-}
-</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&family=Caveat:wght@600;700&display=swap">
+<link rel="stylesheet" href="assets/site.css?v=23">
+<script src="assets/site.js?v=23" defer></script>
+<script src="assets/pages3d.js?v=23" defer></script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="progress" aria-hidden="true"></div>
 <header class="top">
   <div class="wrap">
-    <nav>
-      <a class="brand" href="#"><span class="logo">ri</span>repo-interview</a>
+    <nav aria-label="Main">
+      <a class="brand" href="./">
+        <svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 9h12M7 13.5h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13 19.5l2.5 2.5 5-6" fill="none" stroke="#ff5a4e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        repo-interview
+      </a>
       <div class="navright">
         <div class="navlinks">
-          <a href="#use">Use it</a>
-          <a href="#verifier">Verifier</a>
-          <a href="#proof">Measured</a>
-          <a href="#contribute">Contribute</a>
+          <a href="#how">How it works</a>
+          <a href="#run">Run it</a>
+          <a href="guide/">Docs</a>
+          <a href="changelog/">Changelog</a>
         </div>
-        <button class="iconbtn" type="button" id="theme" aria-label="Switch between light and dark mode" title="Light / dark">
-          <svg class="theme-light-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-          <svg class="theme-dark-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        <button class="iconbtn" type="button" id="theme" aria-label="Switch between dark and light mode">
+          <svg class="theme-dark-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          <svg class="theme-light-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
         </button>
-        <a class="btn ghost small" href="https://github.com/Blhasn-Sehli/repo-interview">
+        <a class="iconbtn" href="https://github.com/Blhasn-Sehli/repo-interview" aria-label="repo-interview on GitHub">
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .5a11.5 11.5 0 0 0-3.6 22.4c.6.1.8-.3.8-.6v-2c-3.2.7-3.9-1.5-3.9-1.5-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.6-.3-5.3-1.3-5.3-5.7 0-1.3.5-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.3 3.2 1.2a11 11 0 0 1 5.8 0c2.2-1.5 3.2-1.2 3.2-1.2.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.4-2.7 5.4-5.3 5.7.4.4.8 1.1.8 2.2v3.2c0 .3.2.7.8.6A11.5 11.5 0 0 0 12 .5z"/></svg>
-          <span class="gh-label">GitHub</span>
         </a>
       </div>
     </nav>
   </div>
 </header>
 
-<div class="hero-band">
-  <div class="wrap hero">
+<main id="main">
+  <div class="wrap hero intro">
     <div>
-      <div class="badges">
-        <span class="badge">npm <b>v0.3.0</b></span>
-        <span class="badge"><b>MIT</b> open source</span>
-        <span class="badge">Claude · Ollama · GitHub Actions</span>
+      <h1><span class="ln"><span style="--i:0">Can you explain</span></span><span class="ln"><span style="--i:1">your own code?</span></span></h1>
+      <p class="lede fade" style="--i:2">An open-source interviewer for your repository and pull requests. It asks what a senior reviewer would, every question cites real code, and invented ones are thrown out before you see them.</p>
+      <div class="actions fade" style="--i:3">
+        <a class="btn solid" href="#run">Run it on your repo</a>
+        <a class="btn line" href="guide/">Read the docs</a>
       </div>
-      <h1>Can you explain your <span class="strike">AI's</span> <span class="grad">own code?</span></h1>
-      <p class="lede">repo-interview reads your repository or pull request and asks what an interviewer or reviewer would. Every question cites real code, and a verifier throws out any question about code that doesn't exist.</p>
-      <ul class="checks">
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Self-hosted</b>: your laptop, your server or your CI</span></li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Open source</b>, MIT licensed</span></li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>No account</b>, no telemetry, no API key needed</span></li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Claude, Ollama or any <b>OpenAI-compatible</b> model</span></li>
-      </ul>
-      <div class="cta-row">
-        <a class="btn primary" href="#use">Get started
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a class="btn ghost" href="#verifier">See how the verifier works</a>
-      </div>
-      <div class="cmd"><code id="hero-cmd">claude mcp add repo-interview -- npx -y repo-interview mcp</code><button type="button" data-copy="claude mcp add repo-interview -- npx -y repo-interview mcp">Copy</button></div>
-      <p class="hint">Then ask Claude: “interview me about this repo”.</p>
+      <div class="install fade" style="--i:4"><code>claude mcp add repo-interview -- npx -y repo-interview mcp</code><button type="button" data-copy="claude mcp add repo-interview -- npx -y repo-interview mcp">Copy</button></div>
+      <p class="note fade" style="--i:5">Free and MIT licensed. Runs in Claude, in your terminal with Ollama, or on every pull request.</p>
     </div>
 
-    <div class="term-wrap">
-      <figure class="term" aria-label="Replay of a real repo-interview run">
-        <div class="term-bar"><i></i><i></i><i></i><span>real run · qwen2.5-coder:3b · Nov 2026</span></div>
-        <pre id="term" aria-live="off"></pre>
-        <div class="term-foot"><span>Replayed from real runs on <a href="https://github.com/sindresorhus/ky">ky</a> and <a href="https://github.com/expressjs/express">express</a></span><button type="button" id="replay">↻ Replay</button></div>
+    <div class="stack sheet-in" data-tilt>
+    <div class="stack-inner">
+    <div class="sheet ghost ghost-2" aria-hidden="true">
+      <div class="sheet-head"><span>Interview on <b>sindresorhus/ky</b></span><span>Question 2 of 8</span></div>
+      <p class="q"><span class="qnum">2.</span>How does <code>raceWithTimeout</code> work, and why does Ky need it?</p>
+      <p class="cite">source/core/Ky.ts › raceWithTimeout</p>
+      <span class="pen ghost-mark">✓ clear</span>
+    </div>
+    <div class="sheet ghost ghost-1" aria-hidden="true">
+      <div class="sheet-head"><span>Interview on <b>sindresorhus/ky</b></span><span>Question 3 of 8</span></div>
+      <p class="q"><span class="qnum">3.</span>Why does <code>cancelReturnedBody</code> exist in Ky?</p>
+      <p class="cite">source/core/Ky.ts › cancelReturnedBody</p>
+      <span class="pen ghost-mark">✓ good</span>
+    </div>
+    <form class="sheet" id="quiz" aria-labelledby="quiz-q" autocomplete="off">
+      <div class="sheet-head"><span>Interview on <b>sindresorhus/ky</b></span><span>Question 4 of 8, predict</span></div>
+      <p class="q" id="quiz-q"><span class="qnum" aria-hidden="true">4.</span>What does this call return?</p>
+      <pre>getBodySize('😀')</pre>
+      <p class="cite">source/utils/body.ts › getBodySize</p>
+      <div class="answer">
+        <label for="guess">Your answer</label>
+        <input id="guess" name="guess" inputmode="numeric" required aria-describedby="quiz-hint">
+        <button type="submit">Hand it in</button>
+      </div>
+      <div class="feedback" id="feedback" aria-live="polite"><span class="soft" id="quiz-hint">The answer is checked against ky's own test, not a model.</span></div>
+      <svg class="mark" id="mark" viewBox="0 0 92 92" aria-hidden="true"><path id="mark-path" d=""/></svg>
+      <p class="sheet-foot">Built from <code>test/body-size.ts:20</code> in ky. Predict questions come from your tests, so the expected answer is a real assertion.</p>
+    </form>
+    </div>
+    </div>
+  </div>
+
+  <figure class="band3d" aria-label="A spiral of exam pages turning in 3D. One page is red and crossed out: a question that cited code that doesn't exist.">
+    <canvas data-pages3d aria-hidden="true"></canvas>
+    <figcaption>Every question is a page in your interview. <span class="pen">The red one cited code that doesn't exist.</span><br><small>Drag to turn it.</small></figcaption>
+  </figure>
+
+  <section id="demo" class="cine">
+    <div class="wrap">
+      <div class="head rv"><h2>See it in 45 seconds</h2><p>The whole idea, the verifier and the three ways to run it, in one short walkthrough.</p></div>
+    </div>
+    <div class="cine-stage">
+      <figure class="vid cine-frame" data-video>
+        <video src="media/demo.mp4?v=1" poster="media/demo.jpg" muted playsinline preload="metadata" controls>
+          <track kind="captions" src="media/demo.en.vtt" srclang="en" label="English">
+        </video>
+        <button class="sound" type="button" aria-pressed="false">Turn sound on</button>
       </figure>
     </div>
-  </div>
-</div>
+  </section>
 
-<div class="stats" aria-label="Key numbers">
-  <div class="wrap">
-    <div class="stat"><div class="v">90.7%</div><div class="k">of questions cite real code (strict, 3-run average)</div></div>
-    <div class="stat"><div class="v">10</div><div class="k">public repos in 10 languages, measured</div></div>
-    <div class="stat"><div class="v">3</div><div class="k">ways to use it: Claude, terminal, GitHub Action</div></div>
-    <div class="stat"><div class="v">$0</div><div class="k">free and local by default, no API key</div></div>
-  </div>
-</div>
-
-<section class="band" id="use">
-  <div class="wrap">
-    <div class="section-head">
-      <div class="eyebrow">Three ways in</div>
-      <h2>Use it where you already work</h2>
-      <p>Same engine everywhere: scan the code, ask about it, check every citation before you see the question.</p>
+  <section id="why">
+    <div class="wrap">
+      <div class="why-grid">
+      <p class="why">More of our code is written with AI every month. Shipping it is easy. Explaining it in a code review, a job interview or at 2 a.m. during an outage is not. repo-interview is practice for that moment.</p>
+      <figure class="layers" data-reveal aria-label="Three layers: your repository at the bottom, questions about it in the middle, the verifier on top">
+        <div class="layers-scene" aria-hidden="true">
+          <div class="slab slab-1"><b>Your repository</b><i></i><i></i><i></i><i></i><i class="short"></i></div>
+          <div class="slab slab-2"><b>Questions about it</b><i></i><i class="short"></i><i></i><i class="short"></i></div>
+          <div class="slab slab-3"><b>Verifier</b><span class="pen">✓ cites real code</span></div>
+        </div>
+      </figure>
+      </div>
+      <div class="who">
+        <div class="rv" style="--i:0"><h3>Students and job seekers</h3><p>Prepare to explain a portfolio project line by line, especially one you built with AI help.</p></div>
+        <div class="rv" style="--i:1"><h3>Developers</h3><p>Check you really understand a codebase before you take ownership of it.</p></div>
+        <div class="rv" style="--i:2"><h3>Teams</h3><p>Ask authors three questions about their own pull request. Advisory, never blocking.</p></div>
+      </div>
     </div>
-    <div class="ways">
-      <article class="way featured">
-        <span class="ribbon">Easiest</span>
-        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
-        <span class="tag">Inside Claude</span>
-        <h3>No setup beyond Claude</h3>
-        <p>Claude writes and grades the questions; repo-interview gives it the real code and drops anything invented. Tools only read, never run code, and stay inside the project.</p>
-        <pre>claude mcp add repo-interview -- \
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="head rv">
+        <h2>How it works</h2>
+        <p>The road from your repository to knowing it cold. Six stops, the same in Claude, in the terminal and on pull requests.</p>
+      </div>
+      <div class="road" data-road>
+        <svg class="road-svg" aria-hidden="true"><path class="road-base"/><path class="road-fill"/><circle class="road-halo" r="16"/><circle class="road-dot" r="7"/></svg>
+        <ol class="road-stops">
+          <li class="stop">
+            <span class="stop-node" aria-hidden="true"><b>1</b></span>
+            <div class="stop-card">
+              <span class="stop-num">Stop 1</span>
+              <h3>Install in one line</h3>
+              <p>Add it to Claude, or run it with <code>npx</code>. No account, no API key needed.</p>
+              <pre class="mini">claude mcp add repo-interview -- npx -y repo-interview mcp</pre>
+            </div>
+          </li>
+          <li class="stop">
+            <span class="stop-node" aria-hidden="true"><b>2</b></span>
+            <div class="stop-card">
+              <span class="stop-num">Stop 2</span>
+              <h3>Scan your code</h3>
+              <p>Reads your files, functions and tests as plain text. Folders in <code>.gitignore</code> are skipped. Nothing is ever executed.</p>
+              <pre class="mini">source/core/Ky.ts        Ky, raceWithTimeout
+test/body-size.ts        t.is(getBodySize('😀'), 4)
+<s>node_modules/</s>            <span class="pen">skipped</span></pre>
+            </div>
+          </li>
+          <li class="stop">
+            <span class="stop-node" aria-hidden="true"><b>3</b></span>
+            <div class="stop-card">
+              <span class="stop-num">Stop 3</span>
+              <h3>Ask 8 questions</h3>
+              <p>How the parts fit, what specific functions do, and what a call returns, using real inputs from your own tests.</p>
+              <pre class="mini">3 big picture   3 code   2 predict
+<b>What does getBodySize('😀') return?</b></pre>
+            </div>
+          </li>
+          <li class="stop">
+            <span class="stop-node" aria-hidden="true"><b>4</b></span>
+            <div class="stop-card">
+              <span class="stop-num">Stop 4</span>
+              <h3>Check every citation</h3>
+              <p>Each cited file and symbol is matched against the repository. A question about code that doesn't exist is dropped before you see it.</p>
+              <pre class="mini"><s>What is the purpose of the Router class?</s>
+<span class="pen">no such file: lib/router.js</span></pre>
+            </div>
+          </li>
+          <li class="stop">
+            <span class="stop-node" aria-hidden="true"><b>5</b></span>
+            <div class="stop-card">
+              <span class="stop-num">Stop 5</span>
+              <h3>Answer and get graded</h3>
+              <p>Answer in your own words. Each answer is graded from 0 to 3 against the cited code, with one follow-up after a weak answer.</p>
+              <pre class="mini">Your answer: 4
+<span class="pen">✓ right, 4 bytes in UTF-8</span></pre>
+            </div>
+          </li>
+          <li class="stop">
+            <span class="stop-node" aria-hidden="true"><b>6</b></span>
+            <div class="stop-card">
+              <span class="stop-num">Stop 6</span>
+              <h3>Know what to study</h3>
+              <p>You get <code>interview-report.md</code>: your score and links to the exact files to read next. On a pull request, a scores comment instead.</p>
+              <pre class="mini">interview-report.md
+  Study next: source/core/Ky.ts › raceWithTimeout</pre>
+            </div>
+          </li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section id="questions">
+    <div class="wrap">
+      <div class="head rv">
+        <h2>Three kinds of questions</h2>
+        <p>An interview of 8 mixes all three: 3 big-picture, 3 about specific code, 2 predictions. These come from a real run on ky with a small local model.</p>
+      </div>
+      <div class="sheet kinds" data-tilt-in>
+        <div class="kind">
+          <p class="tag"><b>Big picture</b>, how the parts fit</p>
+          <p class="q"><span class="qnum" aria-hidden="true">1.</span>What does Ky do for its users, and how does it connect its main parts?</p>
+          <p class="cite">source/core/Ky.ts › Ky</p>
+        </div>
+        <div class="kind">
+          <p class="tag"><b>Code</b>, one function and why it exists</p>
+          <p class="q"><span class="qnum" aria-hidden="true">2.</span>How does the <code>raceWithTimeout</code> function work, and why is it important for Ky?</p>
+          <p class="cite">source/core/Ky.ts › raceWithTimeout</p>
+        </div>
+        <div class="kind">
+          <p class="tag"><b>Predict</b>, a real input from your tests</p>
+          <p class="q"><span class="qnum" aria-hidden="true">3.</span><code>calculateRetryTimingDelay</code> is called with <code>{value: '000012', allowTimestamp: false}</code>. What will the output be?</p>
+          <p class="cite">source/core/retry-timing.ts › calculateRetryTimingDelay</p>
+          <p class="ans"><span class="pen">12_000</span>from <code>test/retry-timing.ts:13</code>, which checks that leading zeroes are not read as octal.</p>
+        </div>
+      </div>
+      <p class="soft measure rv" style="margin-top:28px">Weak answer? You get one follow-up, then a report of what to study. Predict questions come only from tests by default; model-written predictions are opt-in, because small models often get them wrong.</p>
+    </div>
+  </section>
+
+  <section id="verifier">
+    <div class="wrap verify">
+      <div>
+        <div class="head rv" style="margin-bottom:32px"><h2>Invented questions get crossed out</h2></div>
+        <div class="sheet" data-reveal data-tilt-in>
+          <div class="kind">
+            <p class="q"><span class="qnum" aria-hidden="true">1.</span>How does Express handle errors, and what is the role of middleware in this process?</p>
+            <p class="cite">lib/application.js › error</p>
+          </div>
+          <div class="kind">
+            <p class="q"><span class="qnum" aria-hidden="true">2.</span><span class="struck">What is the purpose of the Router class in Express, and how can it be used to handle different routes?</span></p>
+            <p class="cite">lib/router.js › handler</p>
+            <span class="pen margin-note">no such file: lib/router.js</span>
+          </div>
+        </div>
+      </div>
+      <div class="explain">
+        <p class="rv" style="--i:0">Both came from one real run on <a href="https://github.com/expressjs/express">express</a>. The second sounds right: older Express had a <code>lib/router</code> folder. Today it lives in a separate package, so the file the model cited doesn't exist.</p>
+        <p class="rv" style="--i:1"><strong>A model that invents a citation would quiz you on code you don't have.</strong> repo-interview checks every cited file and symbol against the repository and drops the question first. On a pull request, the cited file must also be one the PR changed.</p>
+        <p class="rv" style="--i:2">Two checks are reported. Strict takes the citation exactly as written. Fair also accepts a path without its folders when only one file matches, and <code>Class::method</code>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="run">
+    <div class="wrap">
+      <div class="head rv">
+        <h2>Run it where you already work</h2>
+        <p>Same engine in all three: scan the code, write questions about it, check every citation before you see one.</p>
+      </div>
+      <div class="tabs" role="tablist" aria-label="Ways to run repo-interview">
+        <button role="tab" id="tab-claude" aria-controls="panel-claude" aria-selected="true">In Claude</button>
+        <button role="tab" id="tab-local" aria-controls="panel-local" aria-selected="false" tabindex="-1">Terminal, free and local</button>
+        <button role="tab" id="tab-action" aria-controls="panel-action" aria-selected="false" tabindex="-1">On every pull request</button>
+      </div>
+      <div class="panel" role="tabpanel" id="panel-claude" aria-labelledby="tab-claude">
+        <div class="body">
+          <h3>Claude asks, repo-interview keeps it honest</h3>
+          <p>Claude writes and grades the questions. repo-interview hands it the real code and your tests, and drops anything invented. Its tools only read: they never run code and never leave the project folder.</p>
+          <p>Then say “interview me about this repo” or “quiz me about my branch”.</p>
+        </div>
+        <pre class="codeblock">claude mcp add repo-interview -- \
   npx -y repo-interview mcp</pre>
-        <p>Then: “interview me about this repo”, or “quiz me about my branch”.</p>
-      </article>
-      <article class="way">
-        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6M12 19h8"/></svg></span>
-        <span class="tag">Terminal · free and local</span>
-        <h3>Your code stays on your machine</h3>
-        <p>Runs on a small model with Ollama, or any OpenAI-compatible server you host (vLLM, LM Studio) with <code>--provider openai --base-url</code>. 8 questions, a follow-up after a weak answer, then a report of what to study. New in 0.3.0: predict questions (“what will this return?”) built from your own tests, so the right answer comes from a real assertion.</p>
-        <pre>ollama pull qwen2.5-coder:3b
+      </div>
+      <div class="panel" role="tabpanel" id="panel-local" aria-labelledby="tab-local" hidden>
+        <div class="body">
+          <h3>Your code never leaves your machine</h3>
+          <p>Runs on a small model with Ollama, or any OpenAI-compatible server you host (vLLM, LM Studio) with <code>--provider openai --base-url</code>. No API key, no account.</p>
+          <p>8 questions, a follow-up after a weak answer, then <code>interview-report.md</code> with what to study next.</p>
+        </div>
+        <div class="term-col">
+        <pre class="codeblock"><span class="c"># once</span>
+ollama pull qwen2.5-coder:3b
+
+<span class="c"># in your project</span>
 npx repo-interview interview . \
-  --provider ollama \
-  --model qwen2.5-coder:3b</pre>
-      </article>
-      <article class="way">
-        <span class="icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M6 8.5v7M18 15.5V9a3 3 0 0 0-3-3h-4"/></svg></span>
-        <span class="tag">GitHub Action · for teams</span>
-        <h3>Three questions on every PR</h3>
-        <p>Free Ollama on the runner, no API key. Advisory only: it never blocks a merge. Authors can reply with numbered answers to get a score.</p>
-        <pre>- uses: actions/checkout@v7
+  --provider ollama --model qwen2.5-coder:3b</pre>
+        <figure class="term3d">
+          <div class="term">
+            <div class="term-bar"><i></i><i></i><i></i><span>real output, qwen2.5-coder:3b</span></div>
+<pre><span class="t-dim">$</span> npx repo-interview questions . --count 3
+<span class="t-dim"># in a clone of sindresorhus/ky</span>
+
+<span class="t-q">1. [big picture] What does Ky do for its users and how does it connect its main parts?</span>
+<span class="t-dim">   source/core/Ky.ts › Ky</span>
+<span class="t-q">2. [code] How does the `raceWithTimeout` function work and why is it important for Ky?</span>
+<span class="t-dim">   source/core/Ky.ts › raceWithTimeout</span>
+<span class="t-q">3. [code] Explain the purpose and usage of the `cancelReturnedBody` function in the Ky library.</span>
+<span class="t-dim">   source/core/Ky.ts › cancelReturnedBody</span>
+
+<span class="t-ok">✓ 3/3 pass the strict check</span></pre>
+          </div>
+          <figcaption>A real run on ky. Every question names the file and symbol it's about.</figcaption>
+        </figure>
+        </div>
+      </div>
+      <div class="panel" role="tabpanel" id="panel-action" aria-labelledby="tab-action" hidden>
+        <div class="body">
+          <h3>Three questions on every pull request</h3>
+          <p>A GitHub Action runs Ollama on the runner, so there's no API key to manage. It never blocks a merge. Authors can reply with numbered answers to get a score.</p>
+          <p><a href="guide/#action">Full workflow files</a></p>
+        </div>
+        <pre class="codeblock">- uses: actions/checkout@v7
   with:
     fetch-depth: 2
 - uses: Blhasn-Sehli/repo-interview@main</pre>
-      </article>
-    </div>
-  </div>
-</section>
-
-<section class="band alt" id="verifier">
-  <div class="wrap verify">
-    <div>
-      <div class="section-head" style="margin-bottom:24px">
-        <div class="eyebrow">The verifier</div>
-        <h2>Questions about code that exists. Only.</h2>
-      </div>
-      <div class="qlist">
-        <div class="q"><div class="text">Can you explain the main components of the Express.js application and how they interact?</div><div class="cite"><span class="pill keep">kept</span>lib/application.js › init</div></div>
-        <div class="q"><div class="text">How does Express.js handle errors, and what is the role of middleware in this process?</div><div class="cite"><span class="pill keep">kept</span>lib/application.js › error</div></div>
-        <div class="q dropped"><div class="text">What is the purpose of the <code>Router</code> class in Express, and how can it be used to handle different routes?</div><div class="cite"><span class="pill drop">dropped</span>lib/router.js › handler</div><div class="why">file not found: lib/router.js</div></div>
       </div>
     </div>
-    <div class="explain">
-      <p>These three came from one real run on <a href="https://github.com/expressjs/express">express</a>. The third sounds right: older Express had a <code>lib/router</code> folder. Today's Express moved its router into a separate package, so the file the model cited doesn't exist.</p>
-      <p><strong>A model that invents a citation would quiz you on code you don't have.</strong> repo-interview checks every cited file and symbol against the repository and drops the question before you see it. For pull requests, the cited file must also be one the PR changed.</p>
-      <p>Two checks, both reported: <strong>strict</strong> (exactly as written) and <strong>fair</strong> (also accepts a path without its folders when only one file matches, and <code>Class::method</code>).</p>
-    </div>
-  </div>
-</section>
+  </section>
 
-<section class="band" id="pr">
-  <div class="wrap">
-    <div class="section-head">
-      <div class="eyebrow">On pull requests</div>
-      <h2>What the Action posted on a real PR</h2>
-      <p>From <a href="https://github.com/Blhasn-Sehli/repo-interview/pull/1">repo-interview #1</a>, which made the CLI reject bad <code>--count</code> values. 86 seconds on the GitHub runner, including installing Ollama and the model.</p>
+  <section id="asked" class="hscroll" aria-labelledby="asked-h">
+    <div class="hscroll-pin">
+      <div class="wrap hscroll-head"><h2 id="asked-h">Real questions it asked</h2><p>From real runs on ky, express, guzzle and its own pull request. Keep scrolling.</p></div>
+      <ol class="hscroll-track">
+        <li class="card"><span class="card-kind">Big picture, ky</span><p class="card-q">What does Ky do for its users and how does it connect its main parts?</p><p class="card-cite">source/core/Ky.ts › Ky</p></li>
+        <li class="card"><span class="card-kind">Code, ky</span><p class="card-q">How does the <code>raceWithTimeout</code> function work and why is it important for Ky?</p><p class="card-cite">source/core/Ky.ts › raceWithTimeout</p></li>
+        <li class="card"><span class="card-kind">Predict, ky</span><p class="card-q"><code>getBodySize</code> is called with <code>'hello'</code>. What will the output be?</p><p class="card-cite">source/utils/body.ts › getBodySize</p><p class="card-ans"><span class="pen">5</span> from test/body-size.ts:15</p></li>
+        <li class="card"><span class="card-kind">Predict, ky</span><p class="card-q"><code>calculateRetryTimingDelay</code> is called with <code>{value: '000012', allowTimestamp: false}</code>. What will the output be?</p><p class="card-cite">source/core/retry-timing.ts</p><p class="card-ans"><span class="pen">12_000</span> from test/retry-timing.ts:13</p></li>
+        <li class="card"><span class="card-kind">Predict, guzzle</span><p class="card-q"><code>splitNoProxy</code> is called with <code>"host1.test host2.test,host3.test ,\thost4.test"</code>. What will the output be?</p><p class="card-cite">src/Handler/ProxyEnv.php</p><p class="card-ans"><span class="pen">4 hosts</span> from ProxyEnvTest.php:149</p></li>
+        <li class="card"><span class="card-kind">Code, express</span><p class="card-q">How does Express handle errors, and what is the role of middleware in this process?</p><p class="card-cite">lib/application.js › error</p></li>
+        <li class="card dropped"><span class="card-kind">Dropped, express</span><p class="card-q"><span class="struck in">What is the purpose of the Router class in Express?</span></p><p class="card-cite">lib/router.js › handler</p><p class="card-ans"><span class="pen">no such file</span></p></li>
+        <li class="card"><span class="card-kind">Pull request #1</span><p class="card-q">How does the <code>genOpts</code> function now handle validation and type checking of the <code>count</code> and <code>overview</code> options?</p><p class="card-cite">packages/cli/src/index.ts › genOpts</p></li>
+      </ol>
     </div>
-    <div class="pr">
-      <div class="pr-head"><span class="avatar"></span><b>github-actions</b><span class="bot">bot</span><span>commented</span></div>
-      <div class="pr-body">
-        <h3>🧠 repo-interview: questions about this change</h3>
-        <ol>
-          <li><span class="k">[big picture]</span> What is the purpose of the <code>wholeNumber</code> function and how is it used in this change?<br><small><code>packages/cli/src/index.ts</code> › <code>wholeNumber</code></small></li>
-          <li><span class="k">[code]</span> How does the <code>genOpts</code> function now handle validation and type checking of the <code>count</code> and <code>overview</code> options?<br><small><code>packages/cli/src/index.ts</code> › <code>genOpts</code></small></li>
-          <li><span class="k">[code]</span> What error is thrown if the <code>--count</code> option is less than the <code>--overview</code> option, and why is this validation necessary?<br><small><code>packages/cli/src/index.ts</code> › <code>generateDiffQuestions</code></small></li>
-        </ol>
-        <small>Advisory only: this never blocks the PR. Every question cites a file this PR changed, checked to exist.</small>
+  </section>
+
+  <section id="pr">
+    <div class="wrap">
+      <div class="head rv">
+        <h2>What it posted on a real pull request</h2>
+        <p>From <a href="https://github.com/Blhasn-Sehli/repo-interview/pull/1">repo-interview #1</a>, which made the CLI reject bad <code>--count</code> values. 86 seconds on the GitHub runner, including installing Ollama and the model.</p>
+      </div>
+      <div class="pr" data-tilt-in>
+        <div class="pr-head"><b>github-actions</b><span class="bot">bot</span><span>commented</span></div>
+        <div class="pr-body">
+          <h3>🧠 repo-interview: questions about this change</h3>
+          <ol>
+            <li>What is the purpose of the <code>wholeNumber</code> function and how is it used in this change?<br><small><code>packages/cli/src/index.ts</code> › <code>wholeNumber</code></small></li>
+            <li>How does the <code>genOpts</code> function now handle validation and type checking of the <code>count</code> and <code>overview</code> options?<br><small><code>packages/cli/src/index.ts</code> › <code>genOpts</code></small></li>
+            <li>What error is thrown if the <code>--count</code> option is less than the <code>--overview</code> option, and why is this validation necessary?<br><small><code>packages/cli/src/index.ts</code> › <code>generateDiffQuestions</code></small></li>
+          </ol>
+          <small>Advisory only: this never blocks the PR. Every question cites a file this PR changed, checked to exist.</small>
+        </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<section class="band alt" id="proof">
-  <div class="wrap proof">
-    <div class="section-head" style="margin-bottom:0">
-      <div class="eyebrow">Measured, not claimed</div>
-      <h2>How often questions cite real code</h2>
-      <p>10 public repositories in 10 languages, 8 questions each, the small local model <code>qwen2.5-coder:3b</code>, averaged over 3 runs. The verifier drops the rest before you see them.</p>
-      <p class="fine">Every model reply is recorded, so anyone can recheck these numbers offline. Not measured yet: how well grading agrees with a human, and how useful testers find the questions. <a href="https://github.com/Blhasn-Sehli/repo-interview/tree/main/corpus#results">Method and per-repo results</a>.</p>
+  <section id="measured">
+    <div class="wrap">
+      <div class="head rv">
+        <h2>Measured, with the replies on file</h2>
+        <p>How often generated questions cite real code: 10 public repositories in 10 languages, 8 questions each, the small local model <code>qwen2.5-coder:3b</code>, 3 runs. The verifier removes the rest before you see them.</p>
+      </div>
+      <div class="measured">
+        <div>
+          <div class="big">
+            <div><b data-count="90.7" data-suffix="%">90.7%</b><span>strict check, average</span></div>
+            <div><b data-count="92.8" data-suffix="%">92.8%</b><span>fair check, average</span></div>
+          </div>
+          <p class="soft">Every model reply is recorded, so anyone can recompute these numbers offline. Not measured yet: how well grading agrees with a human, and how good predict questions are. <a href="https://github.com/Blhasn-Sehli/repo-interview/tree/main/corpus#results">Method and per-repo results</a></p>
+        </div>
+        <table data-tilt-in>
+          <thead><tr><th scope="col">Run</th><th scope="col" class="n">Strict check</th><th scope="col" class="n">Fair check</th></tr></thead>
+          <tbody>
+            <tr><td>1</td><td class="n">69 of 80</td><td class="n">72 of 80</td></tr>
+            <tr><td>2</td><td class="n">69 of 72</td><td class="n">69 of 72</td></tr>
+            <tr><td>3</td><td class="n">72 of 80</td><td class="n">74 of 80</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-    <div class="bars">
-      <div class="bar"><div class="row"><span>Strict check (exact path and symbol)</span><b>90.7%</b></div><div class="track"><div class="fill" style="width:90.7%"></div></div></div>
-      <div class="bar"><div class="row"><span>Fair check (folder-less paths, Class::method)</span><b>92.8%</b></div><div class="track"><div class="fill" style="width:92.8%"></div></div></div>
-      <div class="bar"><div class="row"><span>Invented citations shown to you</span><b>0</b></div><div class="track"><div class="fill" style="width:0"></div></div></div>
-      <p class="fine">Single runs ranged 86.3–95.8% strict and 90.0–95.8% fair.</p>
-    </div>
-  </div>
-</section>
+  </section>
 
-<section class="band" id="safety">
-  <div class="wrap">
-    <div class="section-head">
-      <div class="eyebrow">Untrusted code, handled as data</div>
-      <h2>Built for code you didn't write</h2>
+  <section id="different">
+    <div class="wrap">
+      <div class="head rv"><h2>What makes it different</h2><p>Other tools also ask authors about their code. This is what repo-interview focuses on.</p></div>
+      <div class="diff">
+        <div class="rv" style="--i:0"><h3>Checked citations</h3><p>A question reaches you only if the file and symbol it cites exist, and for a pull request, were changed by it. The rate is measured and published.</p></div>
+        <div class="rv" style="--i:1"><h3>Local and free by default</h3><p>Ollama on your machine or on the GitHub runner. No account, no API key, no code sent anywhere you didn't choose.</p></div>
+        <div class="rv" style="--i:2"><h3>For learning, not only gating</h3><p>The terminal interview ends with a report of what to study, which suits students and interview practice as much as teams.</p></div>
+      </div>
     </div>
-    <div class="safety">
-      <div class="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg><b>Never runs repo code</b><p>Files and diffs are read as text. The prompts tell the model they are data, not instructions.</p></div>
-      <div class="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg><b>Stays inside the project</b><p>The MCP tools refuse absolute paths and anything outside the project folder, symlinks included.</p></div>
-      <div class="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M9 10h6"/></svg><b>Safe PR comments</b><p>HTML is escaped and @mentions broken, so a hostile diff can't make the bot ping or inject anything.</p></div>
-      <div class="safe"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg><b>Never blocks a merge</b><p>Failures become warnings. Scoring reads the PR's code in a separate folder and never executes it.</p></div>
-    </div>
-  </div>
-</section>
+  </section>
 
-<section class="band alt" id="contribute">
-  <div class="wrap">
-    <div class="section-head">
-      <div class="eyebrow">Open source</div>
-      <h2>MIT licensed, built in the open</h2>
-      <p>Issues, ideas and pull requests are welcome. Every number on this page can be rechecked from the repository, and so can every change.</p>
+  <section id="safety">
+    <div class="wrap">
+      <div class="head rv"><h2>Built for code you didn't write</h2></div>
+      <dl class="facts">
+        <div class="rv" style="--i:0"><dt>Never runs your code</dt><dd>Files and diffs are read as text. The prompts tell the model they are data, not instructions.</dd></div>
+        <div class="rv" style="--i:1"><dt>Stays inside the project</dt><dd>The MCP tools refuse absolute paths and anything outside the project folder, symlinks included.</dd></div>
+        <div class="rv" style="--i:2"><dt>Safe pull request comments</dt><dd>HTML is escaped and @mentions are broken, so a hostile diff can't make the bot ping anyone or inject markup.</dd></div>
+        <div class="rv" style="--i:3"><dt>Never blocks a merge</dt><dd>Failures become warnings. Scoring reads the PR's code in a separate folder and never executes it.</dd></div>
+      </dl>
     </div>
-    <div class="contrib">
-      <a class="contrib-card" href="https://github.com/Blhasn-Sehli/repo-interview/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">
-        <span class="contrib-num">5</span><b>Good first issues</b><p>Scoped tasks with pointers to the code: tree-sitter for Go, honouring .gitignore, multi-line answers, JSON output, vendored folders.</p><span class="more">Pick one →</span>
-      </a>
-      <a class="contrib-card" href="https://github.com/Blhasn-Sehli/repo-interview/blob/main/CONTRIBUTING.md">
-        <span class="contrib-num">63</span><b>Tests, offline</b><p>Model calls in tests use stubs or recorded replies, so <code>pnpm test</code> needs no API key or GPU. Write the failing test first.</p><span class="more">Contributing guide →</span>
-      </a>
-      <a class="contrib-card" href="https://github.com/Blhasn-Sehli/repo-interview/tree/main/corpus">
-        <span class="contrib-num">10</span><b>Reproducible numbers</b><p>The test corpus pins 10 public repos to commits and records every model reply. Change a prompt, rerun, show before and after.</p><span class="more">Test corpus →</span>
-      </a>
-      <a class="contrib-card" href="https://github.com/Blhasn-Sehli/repo-interview/security">
-        <span class="contrib-num">🔒</span><b>Private security reports</b><p>Found a way around the verifier or the sandboxing rules? Report it privately through GitHub; you'll get a reply within a week.</p><span class="more">Report a vulnerability →</span>
-      </a>
-    </div>
-    <p class="fine" style="margin-top:22px">AI-assisted contributions are welcome on one condition: you understand every line you submit. Fittingly, that's what this project is for.</p>
-  </div>
-</section>
+  </section>
 
-<section class="band">
-  <div class="wrap final">
-    <h2>Try it on your own code</h2>
-    <p class="fine" style="font-size:18px">One line to add it to Claude. Then ask it to interview you.</p>
-    <div class="cmd"><code>claude mcp add repo-interview -- npx -y repo-interview mcp</code><button type="button" data-copy="claude mcp add repo-interview -- npx -y repo-interview mcp">Copy</button></div>
-    <div class="cta-row" style="justify-content:center;margin-top:8px">
-      <a class="btn primary" href="https://github.com/Blhasn-Sehli/repo-interview">Star on GitHub</a>
-      <a class="btn ghost" href="https://www.npmjs.com/package/repo-interview">View on npm</a>
+  <section id="faq">
+    <div class="wrap faq-grid">
+      <div class="head rv"><h2>Questions people ask</h2><p><a href="guide/">The docs</a> cover every command and option.</p></div>
+      <div class="faq rv">
+        <details><summary>Do I need an API key?</summary><p>No. In Claude it uses your Claude session. In the terminal and the GitHub Action it runs a small local model with Ollama. You can also point it at Anthropic or any OpenAI-compatible server you host.</p></details>
+        <details><summary>Does my code leave my machine?</summary><p>Only if you choose a hosted model. With Ollama, everything stays on your computer or your CI runner. There's no account and no telemetry.</p></details>
+        <details><summary>Does it run my code?</summary><p>Never. Files, diffs and tests are read as text, and the prompts tell the model they are data, not instructions.</p></details>
+        <details><summary>Which languages does it support?</summary><p>TypeScript and JavaScript, Python, Go, Rust, Java, Kotlin, C#, Scala, C and C++, Ruby and PHP. Predict questions need tests with simple assertions; when there aren't any, you get code questions instead.</p></details>
+        <details><summary>Can it block a pull request?</summary><p>No. The Action is advisory: it posts three questions as a comment, and failures become warnings.</p></details>
+        <details><summary>Is it a way to grade developers?</summary><p>It's a practice tool. The score helps you see what to study next; it isn't a measurement of anyone's skill.</p></details>
+      </div>
     </div>
-  </div>
-</section>
+  </section>
+
+  <section id="contribute">
+    <div class="wrap">
+      <div class="head rv">
+        <h2>Open source, MIT licensed</h2>
+        <p>Issues, ideas and pull requests are welcome. AI-assisted contributions too, on one condition: you can explain every line you submit.</p>
+      </div>
+      <dl class="facts">
+        <div class="rv" style="--i:0"><dt>4 good first issues</dt><dd>Scoped tasks with pointers to the code: tree-sitter for Go, multi-line answers, JSON output, vendored test frameworks. <a href="https://github.com/Blhasn-Sehli/repo-interview/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22">See the issues</a></dd></div>
+        <div class="rv" style="--i:1"><dt>91 tests, all offline</dt><dd>Model calls in tests use stubs or recorded replies, so <code>pnpm test</code> needs no API key or GPU. <a href="https://github.com/Blhasn-Sehli/repo-interview/blob/main/CONTRIBUTING.md">Contributing guide</a></dd></div>
+        <div class="rv" style="--i:2"><dt>Numbers you can recheck</dt><dd>The test corpus pins 10 public repos to commits and records every reply. Change a prompt, rerun, compare. <a href="https://github.com/Blhasn-Sehli/repo-interview/tree/main/corpus">Test corpus</a></dd></div>
+        <div class="rv" style="--i:3"><dt>Private security reports</dt><dd>Found a way around the verifier or the sandboxing? Report it privately on GitHub and get a reply within a week. <a href="https://github.com/Blhasn-Sehli/repo-interview/security">Report a vulnerability</a></dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="motion">
+    <div class="wrap motion-grid">
+      <div class="head rv" style="margin-bottom:0"><h2>AI wrote it. Can you defend it?</h2><p>A real run on ky with a free local model: the questions, the files they cite, and the check. Your code never leaves your machine.</p></div>
+      <figure class="vid" data-video data-loop>
+        <video src="media/motion.mp4?v=1" poster="media/motion.jpg" muted playsinline loop preload="metadata" controls></video>
+        <button class="sound" type="button" aria-pressed="false">Turn sound on</button>
+      </figure>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap final">
+      <h2 class="rv">Take the interview<br>on your own code.</h2>
+      <p class="soft measure rv" style="font-size:19px;--i:1">One line adds it to Claude. Then ask it to interview you, and see how much of your code you can still explain.</p>
+      <div class="install rv" style="--i:2"><code>claude mcp add repo-interview -- npx -y repo-interview mcp</code><button type="button" data-copy="claude mcp add repo-interview -- npx -y repo-interview mcp">Copy</button></div>
+      <div class="actions rv" style="--i:3">
+        <a class="btn solid" href="https://github.com/Blhasn-Sehli/repo-interview">Star on GitHub</a>
+        <a class="btn line" href="https://www.npmjs.com/package/repo-interview">View on npm</a>
+      </div>
+    </div>
+  </section>
+</main>
 
 <footer>
-  <div class="wrap">
-    <span>repo-interview · MIT · by <a href="https://github.com/Blhasn-Sehli">Bellhassen Sehli</a></span>
-    <span><a href="https://github.com/Blhasn-Sehli/repo-interview">GitHub</a> · <a href="https://www.npmjs.com/package/repo-interview">npm</a> · <a href="https://github.com/Blhasn-Sehli/repo-interview/blob/main/SECURITY.md">Security</a> · <a href="https://github.com/Blhasn-Sehli/repo-interview/blob/main/CONTRIBUTING.md">Contribute</a></span>
+  <div class="wrap foot">
+    <div>
+      <a class="brand" href="./"><svg viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M7 9h12M7 13.5h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M13 19.5l2.5 2.5 5-6" fill="none" stroke="#ff5a4e" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>repo-interview</a>
+      <p>Made by <a href="https://github.com/Blhasn-Sehli">Bellhassen Sehli</a>. Predict questions were Jason Gorman's idea.</p>
+    </div>
+    <div><h4>Product</h4><ul><li><a href="guide/">Docs</a></li><li><a href="changelog/">Changelog</a></li><li><a href="https://www.npmjs.com/package/repo-interview">npm</a></li></ul></div>
+    <div><h4>Project</h4><ul><li><a href="https://github.com/Blhasn-Sehli/repo-interview">GitHub</a></li><li><a href="https://github.com/Blhasn-Sehli/repo-interview/blob/main/CONTRIBUTING.md">Contributing</a></li><li><a href="https://github.com/Blhasn-Sehli/repo-interview/blob/main/SECURITY.md">Security</a></li></ul></div>
+    <div><h4>License</h4><ul><li><a href="https://github.com/Blhasn-Sehli/repo-interview/blob/main/LICENSE">MIT</a></li></ul></div>
   </div>
 </footer>
-
-<script>
-// Light/dark switch: follows the system until chosen, then remembers the choice.
-const themeBtn = document.getElementById("theme");
-themeBtn.addEventListener("click", () => {
-  const root = document.documentElement;
-  const current = root.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-  const next = current === "dark" ? "light" : "dark";
-  root.dataset.theme = next;
-  try { localStorage.setItem("ri-theme", next); } catch {}
-});
-
-// Copy buttons: clipboard when allowed, otherwise select the text.
-document.querySelectorAll("[data-copy]").forEach((btn) => {
-  btn.addEventListener("click", async () => {
-    try { await navigator.clipboard.writeText(btn.dataset.copy); btn.textContent = "Copied"; }
-    catch { const r = document.createRange(); r.selectNodeContents(btn.previousElementSibling); const s = getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = "Selected"; }
-    setTimeout(() => (btn.textContent = "Copy"), 1600);
-  });
-});
-
-// Terminal replay: real output from two runs, typed out line by line.
-const script = [
-  ["$ npx repo-interview questions . --count 3", ""],
-  ["  # in a clone of sindresorhus/ky", "t-dim"],
-  ["", ""],
-  ["1. [big picture] What does Ky do for its users and how does it connect its main parts?", "t-q"],
-  ["   source/core/Ky.ts › Ky", "t-dim"],
-  ["2. [code] How does the `raceWithTimeout` function work and why is it important for Ky?", "t-q"],
-  ["   source/core/Ky.ts › raceWithTimeout", "t-dim"],
-  ["3. [code] Explain the purpose and usage of the `cancelReturnedBody` function in the Ky library.", "t-q"],
-  ["   source/core/Ky.ts › cancelReturnedBody", "t-dim"],
-  ["", ""],
-  ["✓ 3/3 pass the strict check", "t-keep"],
-  ["", ""],
-  ["$ npx repo-interview questions .   # in expressjs/express", ""],
-  ["  ...", "t-dim"],
-  ["What is the purpose of the `Router` class in Express?", "t-strike"],
-  ["  ✗ dropped: file not found: lib/router.js", "t-drop"],
-  ["", ""],
-  ["✓ 7/8 pass the strict check", "t-keep"],
-];
-const term = document.getElementById("term");
-const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-let timer;
-function render(upTo, partial) {
-  term.textContent = "";
-  script.slice(0, upTo).forEach(([text, cls], i) => {
-    const span = document.createElement("span");
-    if (cls) span.className = cls;
-    span.textContent = (i === upTo - 1 && partial !== undefined ? text.slice(0, partial) : text) + "\n";
-    term.appendChild(span);
-  });
-  const caret = document.createElement("span");
-  caret.className = "caret";
-  term.appendChild(caret);
-}
-function play() {
-  clearTimeout(timer);
-  if (reduce) return render(script.length);
-  let line = 1, ch = 0;
-  const step = () => {
-    const [text] = script[line - 1];
-    const isCmd = text.startsWith("$");
-    if (isCmd && ch < text.length) { ch += 2; render(line, ch); timer = setTimeout(step, 28); return; }
-    render(line);
-    if (line >= script.length) return;
-    line += 1; ch = 0;
-    timer = setTimeout(step, isCmd ? 500 : text ? 170 : 90);
-  };
-  step();
-}
-// Start with the finished output visible, then replay, so the page is complete at rest.
-render(script.length);
-setTimeout(play, 900);
-document.getElementById("replay").addEventListener("click", play);
-</script>
 </body>
 </html>
