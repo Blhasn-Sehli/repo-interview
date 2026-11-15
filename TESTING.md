@@ -19,6 +19,7 @@ You need Node.js 22 or newer and Ollama.
    ```
    - The first question can take a few minutes while the model loads.
    - Answer each question on one line and press Enter; press Enter alone to skip.
+   - Questions marked `[predict]` ask what a function returns or does for a given input. Answer with the result (and why, if you can). The expected answer is shown after grading; when it comes from one of your tests, the question says which.
    - At the end, `interview-report.md` (in your project folder) lists your score and what to study next.
 
 ## Way 2: questions on your pull requests (no install)
@@ -30,7 +31,7 @@ In one of your GitHub repos, copy the two workflow files from the [README](READM
 Please [open a "Tester feedback" issue](https://github.com/Blhasn-Sehli/repo-interview/issues/new?template=tester-feedback.md), or send the same answers by message. It asks:
 
 1. How useful were the questions, from 1 (useless) to 5 (I'd want these in a real interview or review)?
-2. Which question was the best, and which was the worst?
+2. Which question was the best, and which was the worst? Were the `[predict]` questions fair, and was the expected answer right?
 3. Did any score feel unfair? Which one, and why?
 4. What confused you or broke during setup?
 5. Would you use it again? For what?

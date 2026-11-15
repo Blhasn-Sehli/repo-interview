@@ -1,6 +1,6 @@
 import type { GenerateResult } from "./generate.js";
 import type { InterviewResult } from "./interview.js";
-import type { Question } from "./verify.js";
+import { QUESTION_KINDS, type Question } from "./verify.js";
 
 /** Hidden marker so the action edits its own earlier comment instead of adding a new one per push. */
 export const COMMENT_MARKER = "<!-- repo-interview:pr-questions -->";
@@ -11,8 +11,16 @@ export const SCORE_MARKER = "<!-- repo-interview:pr-scores -->";
 // Base64 keeps model text from closing the HTML comment early.
 const DATA_PREFIX = "<!-- repo-interview:questions ";
 
+// A predict question's expected answer is left out on purpose: the PR's author could decode it.
+// The scoring run re-reads it from the test (fromTest), or grades the prediction from the code alone.
 function questionsBlock(questions: Question[]): string {
-  const data = questions.map(({ text, file, symbol, kind }) => ({ text: text.slice(0, 500), file: file.slice(0, 300), symbol: symbol?.slice(0, 200), kind }));
+  const data = questions.map(({ text, file, symbol, kind, fromTest }) => ({
+    text: text.slice(0, 500),
+    file: file.slice(0, 300),
+    symbol: symbol?.slice(0, 200),
+    kind,
+    fromTest: fromTest ? { file: fromTest.file.slice(0, 300), line: fromTest.line } : undefined,
+  }));
   return `${DATA_PREFIX}${Buffer.from(JSON.stringify(data), "utf8").toString("base64")} -->`;
 }
 
@@ -27,7 +35,8 @@ export function readQuestionsFromComment(body: string): Question[] {
       if (typeof q?.text !== "string" || typeof q?.file !== "string") return [];
       const out: Question = { text: q.text, file: q.file };
       if (typeof q.symbol === "string") out.symbol = q.symbol;
-      if (q.kind === "overview" || q.kind === "code") out.kind = q.kind;
+      if (q.kind && QUESTION_KINDS.includes(q.kind)) out.kind = q.kind;
+      if (typeof q.fromTest?.file === "string" && Number.isInteger(q.fromTest.line)) out.fromTest = { file: q.fromTest.file, line: q.fromTest.line };
       return [out];
     });
   } catch {
@@ -89,7 +98,7 @@ export function renderPrComment(result: GenerateResult, opts: PrCommentOptions):
   } else {
     lines.push("Can you answer these about your own change? Reply in a comment, numbering your answers `1.`, `2.`, `3.`; you'll get a short score.", "");
     result.kept.forEach((q, i) => {
-      const kind = q.kind === "overview" ? "**[big picture]** " : q.kind === "code" ? "**[code]** " : "";
+      const kind = q.kind === "overview" ? "**[big picture]** " : q.kind === "code" ? "**[code]** " : q.kind === "predict" ? "**[predict]** " : "";
       const file = safeName(q.file);
       const link = opts.fileUrl ? `[\`${file}\`](${encodeURI(opts.fileUrl(file))})` : `\`${file}\``;
       lines.push(`${i + 1}. ${kind}${safe(q.text, 500)}`, `   ${link}${q.symbol ? ` › \`${safeName(q.symbol)}\`` : ""}`);

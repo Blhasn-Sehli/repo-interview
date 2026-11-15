@@ -29,9 +29,9 @@ beforeAll(async () => {
 });
 
 describe("MCP server", () => {
-  it("lists the four tools and the interview prompt", async () => {
+  it("lists the five tools and the interview prompt", async () => {
     const tools = (await client.listTools()).tools.map((t) => t.name).sort();
-    expect(tools).toEqual(["check_questions", "pr_changes", "read_code", "scan_repo"]);
+    expect(tools).toEqual(["check_questions", "pr_changes", "read_code", "scan_repo", "test_cases"]);
     const prompts = (await client.listPrompts()).prompts.map((p) => p.name).sort();
     expect(prompts).toEqual(["interview", "pr_interview"]);
   });
@@ -61,6 +61,29 @@ describe("MCP server", () => {
     const res = await call("read_code", { file: "../../no-such-dir/id_rsa" });
     expect(res.isError).toBe(true);
     expect(res.text).toMatch(/outside the project/);
+  });
+
+  it("test_cases offers predict questions from the project's tests, answer kept apart from the question", async () => {
+    mkdirSync(join(root, "test"), { recursive: true });
+    writeFileSync(join(root, "test", "bid.test.ts"), "it('keeps a valid bid', () => {\n  expect(placeBid(25)).toBe(25);\n});\n");
+    const data = JSON.parse((await call("test_cases", {})).text);
+    expect(data.questions).toHaveLength(1);
+    expect(data.questions[0]).toMatchObject({ file: "src/bid.ts", symbol: "placeBid", kind: "predict", fromTest: { file: "test/bid.test.ts", line: 2 } });
+    expect(data.questions[0].text).toMatch(/called with `25`.*What will the output be\?/);
+    expect(data.questions[0].expected).toMatch(/^It returns `25`\./);
+    const checked = JSON.parse((await call("check_questions", { questions: data.questions })).text);
+    expect(checked.kept).toHaveLength(1);
+  });
+
+  it("the interview prompt asks for predict questions, from tests first", async () => {
+    const res = await client.getPrompt({ name: "interview", arguments: {} });
+    const text = (res.messages[0].content as { text: string }).text;
+    expect(text).toMatch(/3 big-picture .* 3 about specific code .* and 2 predict/s);
+    expect(text).toMatch(/First call test_cases/);
+    const two = await client.getPrompt({ name: "interview", arguments: { kinds: "overview,code" } });
+    const twoText = (two.messages[0].content as { text: string }).text;
+    expect(twoText).toMatch(/3 big-picture .* and 5 about specific code/s);
+    expect(twoText).not.toMatch(/First call test_cases/);
   });
 
   it("check_questions keeps real citations and explains the rest", async () => {

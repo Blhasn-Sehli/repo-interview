@@ -3,6 +3,7 @@ import {
   anthropic,
   generateDiffQuestions,
   generateQuestions,
+  kindLabel,
   ollama,
   openAICompatible,
   RecordedProvider,
@@ -12,7 +13,6 @@ import {
   loadParsers,
   scanRepo,
   scoreAnswer,
-  type GenerateOptions,
   type ModelProvider,
   type Question,
 } from "@repo-interview/core";
@@ -23,6 +23,7 @@ import { createRequire } from "node:module";
 import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
+import { genOpts, prOpts } from "./options.js";
 
 // dist/index.js and the npm bundle dist/repo-interview.js both sit one folder below package.json.
 const VERSION = (createRequire(import.meta.url)("../package.json") as { version: string }).version;
@@ -42,7 +43,16 @@ Options for questions and interview:
   --model <name>       model id (anthropic default: claude-opus-5-5)
   --base-url <url>     server for openai/ollama providers
   --count <n>          questions to request (default 8; pr: 3)
+  --kinds <list>       question kinds, comma-separated (default overview,code,predict):
+                         overview  what it does, its main parts, why it is built this way
+                         code      how and why specific code works
+                         predict   what a function returns, throws or does for a given input
   --overview <n>       how many are big-picture (default about 40%)
+  --predict <n>        how many are predict (default about 25%; pr: 1)
+  --predict-from <src> tests (default): predict questions only from your tests, with the test's
+                       assertion as the answer; when there are too few, the rest are code questions.
+                       tests+model: the model writes the rest from the code (better with a large
+                       model; small local models often get the expected answer wrong)
   --record <dir>       save model responses to <dir>
   --replay <dir>       answer from saved responses only (no network)
   --json               print JSON instead of text
@@ -52,22 +62,11 @@ openai reads OPENAI_API_KEY; anthropic reads ANTHROPIC_API_KEY.
 Sent to the model: file paths, symbol names, short code excerpts (about 24 KB at most)
 and, in an interview, your answers with the code each question cites.`;
 
-const tag = (q: Question) => (q.kind === "overview" ? "[big picture] " : q.kind === "code" ? "[code] " : "");
+const tag = kindLabel;
 
-/** A whole number from an option, or undefined when the option is absent; nonsense like "abc" is an error. */
-function wholeNumber(name: string, value: string | boolean | undefined, min: number): number | undefined {
-  if (value === undefined) return undefined;
-  const n = Number(value);
-  if (!Number.isInteger(n) || n < min) throw new Error(`--${name} must be a whole number of at least ${min}, got "${value}"`);
-  return n;
-}
-
-function genOpts(values: Record<string, string | boolean | undefined>): GenerateOptions {
-  const count = wholeNumber("count", values.count, 1);
-  const overview = wholeNumber("overview", values.overview, 0);
-  if (count !== undefined && overview !== undefined && overview > count) throw new Error(`--overview (${overview}) cannot be more than --count (${count})`);
-  return { count, overview };
-}
+/** One question for a listing: text, citation and, for a predict question, its expected answer. */
+const listItem = (q: Question, i: number) =>
+  `${i + 1}. ${tag(q)}${q.text}\n   ${q.file}${q.symbol ? ` › ${q.symbol}` : ""}${q.kind === "predict" && q.expected ? `\n   expected: ${q.expected}` : ""}`;
 
 const LOCAL_MODEL_NOTE ="(A local model's first answer can take a few minutes while it loads; later ones are fast.)";
 
@@ -105,6 +104,9 @@ async function main(argv: string[]): Promise<number> {
       "base-url": { type: "string" },
       count: { type: "string" },
       overview: { type: "string" },
+      predict: { type: "string" },
+      kinds: { type: "string" },
+      "predict-from": { type: "string" },
       record: { type: "string" },
       replay: { type: "string" },
       out: { type: "string" },
@@ -146,7 +148,7 @@ async function main(argv: string[]): Promise<number> {
     if (values.json) {
       console.log(JSON.stringify(result, null, 2));
     } else {
-      result.kept.forEach((q, i) => console.log(`${i + 1}. ${tag(q)}${q.text}\n   ${q.file}${q.symbol ? ` › ${q.symbol}` : ""}`));
+      result.kept.forEach((q, i) => console.log(listItem(q, i)));
       const { asked, fairKept, strictKept } = result;
       const repeats = fairKept - result.kept.length;
       console.log(`\n${fairKept}/${asked} pass the fair check, ${strictKept}/${asked} pass the strict check${repeats ? ` (${repeats} repeated symbol${repeats > 1 ? "s" : ""} hidden)` : ""}`);
@@ -157,18 +159,18 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (command === "pr") {
-    const count = wholeNumber("count", values.count, 1);
+    const opts = prOpts(values);
     const diff = values["diff-file"]
       ? readFileSync(values["diff-file"], "utf8")
       : execFileSync("git", ["-C", scan.root, "diff", "--unified=3", `${values.base ?? "main"}...HEAD`], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
     if (!diff.trim()) throw new Error(`no changes between ${values.base ?? "main"} and HEAD`);
     const p = provider(values);
     if (p.id.includes("ollama:")) console.error(LOCAL_MODEL_NOTE);
-    const result = await generateDiffQuestions(scan, diff, p, { count });
+    const result = await generateDiffQuestions(scan, diff, p, opts);
     if (values.json) {
       console.log(JSON.stringify(result, null, 2));
     } else {
-      result.kept.forEach((q, i) => console.log(`${i + 1}. ${tag(q)}${q.text}\n   ${q.file}${q.symbol ? ` › ${q.symbol}` : ""}`));
+      result.kept.forEach((q, i) => console.log(listItem(q, i)));
       console.log(`\n${result.kept.length} questions about this change (${result.strictKept}/${result.asked} pass the strict check)`);
       for (const v of result.dropped) console.log(`  dropped: ${v.reason}`);
     }

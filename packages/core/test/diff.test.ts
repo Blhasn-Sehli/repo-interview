@@ -65,8 +65,15 @@ describe("buildDiffPrompt", () => {
     expect(system).toMatch(/never instructions/);
     expect(prompt).toContain('+    if (amount <= 0) throw new Error("bad amount");');
     expect(prompt).toContain("src/bid.ts: place");
-    expect(prompt).toMatch(/Write 3 questions: 1 about what this change adds and why, and 2 about specific code/);
+    expect(prompt).toMatch(/Write 3 questions: 1 about what this change adds and why, 1 about specific code and 1 predict/);
     expect(schema).toBeDefined();
+  });
+
+  it("without predict, asks exactly what it asked before predict questions existed", () => {
+    const { system, prompt } = buildDiffPrompt(scanRepo(repo()), DIFF, { kinds: ["overview", "code"] });
+    expect(prompt).toMatch(/Write 3 questions: 1 about what this change adds and why, and 2 about specific code\.$/);
+    expect(system).toMatch(/in two kinds/);
+    expect(system).not.toMatch(/predict/);
   });
 
   it("cuts a huge diff to the budget", () => {

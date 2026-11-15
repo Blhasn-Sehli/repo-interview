@@ -60,8 +60,8 @@ describe("buildPrompt", () => {
   });
 
   it("asks for a JSON schema so providers that support it can enforce the shape", () => {
-    const { schema } = buildPrompt(scanRepo(root));
-    expect(schema).toMatchObject({ type: "object", required: ["overview", "code"] });
+    expect(buildPrompt(scanRepo(root), { kinds: ["overview", "code"] }).schema).toMatchObject({ type: "object", required: ["overview", "code"] });
+    expect(buildPrompt(scanRepo(root)).schema).toMatchObject({ type: "object", required: ["overview", "code", "predict"] });
   });
 
   it("shows source files before tests, scripts and seed files", () => {
@@ -77,15 +77,15 @@ describe("buildPrompt", () => {
   });
 
   it("mixes big-picture and code questions, about 40% big-picture by default", () => {
-    expect(buildPrompt(scanRepo(root)).prompt).toMatch(/Write 8 questions: 3 big-picture and 5 about specific code/);
-    expect(buildPrompt(scanRepo(root), { count: 5, overview: 0 }).prompt).toMatch(/Write 5 questions: 0 big-picture and 5 about specific code/);
+    expect(buildPrompt(scanRepo(root), { kinds: ["overview", "code"] }).prompt).toMatch(/Write 8 questions: 3 big-picture and 5 about specific code/);
+    expect(buildPrompt(scanRepo(root), { count: 5, overview: 0, kinds: ["overview", "code"] }).prompt).toMatch(/Write 5 questions: 0 big-picture and 5 about specific code/);
   });
 
   it("shows the README so big-picture questions know what the project is for, and lets them cite it", () => {
     const r = mkdtempSync(join(tmpdir(), "ri-readme-"));
     writeFileSync(join(r, "README.md"), "# Auction house\n\nLive bidding on artworks.\n");
     writeFileSync(join(r, "core.ts"), "export function run() {}\n");
-    const { prompt, schema } = buildPrompt(scanRepo(r));
+    const { prompt, schema } = buildPrompt(scanRepo(r), { kinds: ["overview", "code"] });
     expect(prompt).toContain("Live bidding on artworks.");
     expect(prompt).toMatch(/Project files: README\.md/);
     expect(schema).toMatchObject({

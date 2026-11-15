@@ -1,5 +1,5 @@
 // Run question generation on every corpus repo and report how many cited files/symbols were real.
-// Usage: node corpus/run.mjs --provider ollama --model qwen2.5-coder:3b [--count 8] [--runs 3]
+// Usage: node corpus/run.mjs --provider ollama --model qwen2.5-coder:3b [--count 8] [--runs 3] [--kinds overview,code]
 //        node corpus/run.mjs --replay corpus/recordings [--runs 3]   (offline, from saved responses)
 // Needs `pnpm build` first and the repos fetched with `node corpus/fetch.mjs`.
 // A single run is one sample per repo and moves by several points; --runs N repeats the whole
@@ -8,7 +8,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { anthropic, generateQuestions, ollama, openAICompatible, loadParsers, RecordedProvider, scanRepo } from "../packages/core/dist/index.js";
+import { anthropic, generateQuestions, ollama, openAICompatible, loadParsers, parseKinds, RecordedProvider, scanRepo } from "../packages/core/dist/index.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const { values } = parseArgs({
@@ -18,6 +18,8 @@ const { values } = parseArgs({
     "base-url": { type: "string" },
     count: { type: "string", default: "8" },
     runs: { type: "string", default: "1" },
+    // The published citation numbers were measured with big-picture and code questions only.
+    kinds: { type: "string", default: "overview,code" },
     replay: { type: "string" },
   },
 });
@@ -43,7 +45,7 @@ async function runCorpus(provider, label) {
   for (const { repo, commit } of entries) {
     const root = join(here, "repos", repo.replace("/", "__"));
     try {
-      const { kept, dropped, asked, strictKept, fairKept, rescued } = await generateQuestions(scanRepo(root), provider, { count: Number(values.count) });
+      const { kept, dropped, asked, strictKept, fairKept, rescued } = await generateQuestions(scanRepo(root), provider, { count: Number(values.count), kinds: parseKinds(values.kinds) });
       rows.push({
         repo,
         commit,
