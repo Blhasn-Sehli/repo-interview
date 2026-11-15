@@ -27,7 +27,7 @@ const question = z.object({
 
 export function createMcpServer(opts: { cwd?: string } = {}): McpServer {
   const cwd = opts.cwd ?? process.cwd();
-  const server = new McpServer({ name: "repo-interview", version: "0.2.0" });
+  const server = new McpServer({ name: "repo-interview", version: "0.2.1" });
 
   /** Resolve a project path, refusing anything outside it (including through symlinks). */
   const rootOf = (path?: string) => resolve(cwd, path ?? ".");

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Blhasn-Sehli/repo-interview",
+  "title": "repo-interview",
+  "description": "Interview questions about your own repo or PR, each verified to cite real code.",
+  "repository": {
+    "url": "https://github.com/Blhasn-Sehli/repo-interview",
+    "source": "github"
+  },
+  "websiteUrl": "https://blhasn-sehli.github.io/repo-interview/",
+  "version": "0.2.1",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "repo-interview",
+      "version": "0.2.1",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ]
+    }
+  ]
+}

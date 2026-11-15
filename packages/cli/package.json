@@ -1,6 +1,7 @@
 {
   "name": "repo-interview",
-  "version": "0.2.0",
+  "version": "0.2.1",
+  "mcpName": "io.github.Blhasn-Sehli/repo-interview",
   "description": "Interviews you about your own repo or pull request. Every question cites real code, checked by a verifier. Runs on a free local model.",
   "keywords": [
     "interview",
